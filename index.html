@@ -1,276 +1,233 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { User, CheckCircle, XCircle, Trophy, RefreshCcw, Briefcase, ChevronRight } from 'lucide-react';
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>職業形象大師 - 形象規劃挑戰</title>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap');
+        body { font-family: 'Noto Sans TC', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-50">
+    <div id="root"></div>
 
-const App = () => {
-  const [gameState, setGameState] = useState('start'); // start, play, end
-  const [score, setScore] = useState(0);
-  const [totalAttempted, setTotalAttempted] = useState(0);
-  const [currentScenario, setCurrentScenario] = useState(null);
-  const [feedback, setFeedback] = useState(null);
-  const [usedIndexes, setUsedIndexes] = useState(new Set());
+    <script type="text/babel">
+        // 從全域變數取得 React Hooks
+        const { useState, useEffect, useMemo } = React;
 
-  // 精選 70 個最具辨識度的職業與情境
-  const scenarioPool = useMemo(() => {
-    return [
-      { job: "外科醫生", q: "準備進入手術室開刀前", r: "無菌刷手服、手術帽、外科口罩", w: "休閒運動服、名牌金屬手錶", ri: "🧤", wi: "⌚" },
-      { job: "消防員", q: "進入濃煙火場搜救受困者時", r: "耐火隔熱服、空氣呼吸器面罩", w: "一般的夏季運動排汗衫", ri: "👨‍🚒", wi: "👕" },
-      { job: "牙醫", q: "為患者檢查蛀牙與洗牙時", r: "護目面罩、醫用手套、防噴濺圍兜", w: "穿著寬鬆的絲質長袍", ri: "🦷", wi: "👘" },
-      { job: "法醫", q: "在命案現場採集微量跡證", r: "全套連身防護服、防塵鞋套", w: "穿著亮色系派對洋裝", ri: "🧪", wi: "👗" },
-      { job: "養蜂人", q: "在蜂巢附近採收蜂蜜", r: "連身防蜂服、細密防護面網", w: "清涼的短袖短褲與涼鞋", ri: "🐝", wi: "🩳" },
-      { job: "極地科學家", q: "在南極冰原戶外收集樣本", r: "加厚防風羽絨服、極地護目鏡", w: "普通的連帽衛衣與棉褲", ri: "❄️", wi: "🧥" },
-      { job: "太空人", q: "準備踏出艙門進行太空漫步", r: "加壓太空服、抗輻射面罩", w: "輕便的潛水防磨衣", ri: "👨‍🚀", wi: "🤿" },
-      { job: "獸醫", q: "為具攻擊性的流浪犬檢查", r: "防抓咬厚手套、工作長袍", w: "掛著長領帶的西裝", ri: "🐶", wi: "👔" },
-      { job: "焊接工人", q: "進行鋼構大樓的電焊作業", r: "專業自動遮光面罩、皮製長手套", w: "戴著一般的時尚太陽眼鏡", ri: "👨‍🏭", wi: "🕶️" },
-      { job: "潛水員", q: "在水下進行工程維修作業", r: "重型潛水衣、配重帶、氣瓶", w: "普通泳衣配救生圈", ri: "🤿", wi: "🛟" },
-      { job: "修路工", q: "在深夜繁忙路段施工鋪柏油", r: "高反光安全背心、安全帽", w: "穿著全身全黑的衣服", ri: "🚧", wi: "🌑" },
-      { job: "電力維修員", q: "爬上電線桿修理高壓電箱", r: "絕緣手套、絕緣靴、防墜安全帶", w: "普通帆布鞋、棉質手套", ri: "⚡", wi: "👟" },
-      { job: "建築工人", q: "在工地吊掛區指揮重型機械", r: "工程用安全帽、防砸安全靴", w: "穿著夾腳拖、沒戴頭盔", ri: "🏗️", wi: "🩴" },
-      { job: "清潔人員", q: "在商場廁所使用強效清潔劑時", r: "橡膠長手套、防滑防水雨鞋", w: "穿著高跟皮鞋、沒戴手套", ri: "🧹", wi: "👠" },
-      { job: "修船工", q: "在船底進行噴漆除鏽作業", r: "防毒面具、全封閉防護連身服", w: "穿著正式西裝短褲", ri: "🚢", wi: "🩳" },
-      { job: "伐木工", q: "使用電鋸砍伐高大林木", r: "防割護腿褲、隔音耳罩", w: "穿著緊身牛仔褲、戴藍牙耳機", ri: "🪵", wi: "🎧" },
-      { job: "電競選手", q: "參加世界大賽總決賽時", r: "吸濕排汗戰隊服、電競耳麥", w: "厚重的羊毛大衣、大手套", ri: "🎮", wi: "🧤" },
-      { job: "芭蕾舞者", q: "在國家劇院正式演出天鵝湖", r: "硬底腳尖鞋、專業表演澎裙", w: "穿著寬鬆長版牛仔裙", ri: "🩰", wi: "👗" },
-      { job: "交響樂指揮", q: "帶領樂團進行正式跨年音樂會", r: "黑色正式燕尾服、白襯衫", w: "穿著色彩繽紛的連帽衫", ri: "🎻", wi: "🧥" },
-      { job: "魔術師", q: "表演大型人體消失魔術", r: "暗藏機關的特製西裝外套", w: "全身緊繃的潛水衣", ri: "🪄", wi: "🩱" },
-      { job: "賽車手", q: "坐進賽車駕駛艙準備出賽", r: "一體成型防火賽車服、全罩盔", w: "穿著襯衫配針織背心", ri: "🏎️", wi: "👕" },
-      { job: "雜耍藝人", q: "在街頭表演噴火特技時", r: "耐高溫防火布料服飾", w: "噴了大量易燃髮膠的人造纖維衣", ri: "🔥", wi: "🧴" },
-      { job: "救生員", q: "在海邊監視塔值勤巡邏", r: "鮮豔高辨識度泳裝、哨子", w: "深色的厚重防寒長袍", ri: "🛟", wi: "🧥" },
-      { job: "職業棋士", q: "進行世界盃圍棋頭銜賽決賽", r: "整潔正式的商務服裝或傳統服", w: "戴著發光閃亮的派對眼鏡", ri: "♟️", wi: "👓" },
-      { job: "壽司師傅", q: "在板前為客人捏製生魚片握壽司", r: "白色廚師服、頭髮用頭巾紮好", w: "戴著毛帽、袖口寬大的毛衣", ri: "🍣", wi: "🧶" },
-      { job: "法官", q: "在法庭上主持刑事案件審理", r: "正式法官袍、端莊內搭服飾", w: "穿著亮片表演服、拿著擴音器", ri: "⚖️", wi: "📣" },
-      { job: "空服員", q: "在客艙進行安全示範與服務", r: "筆挺的航空公司制服、包鞋", w: "居家風格的夾腳拖鞋", ri: "✈️", wi: "🩴" },
-      { job: "酒店管家", q: "迎接五星級飯店的貴賓時", r: "燙平的白襯衫、深色西裝、皮鞋", w: "寬鬆的籃球短褲、連帽背心", ri: "🛎️", wi: "🏀" },
-      { job: "調酒師", q: "在吧檯內調製複雜調酒", r: "整潔襯衫配上工作圍裙", w: "袖口沾滿污漬的連帽衛衣", ri: "🍸", wi: "🧥" },
-      { job: "警察", q: "在街頭執行巡邏與攔檢任務", r: "警用制服、配備腰帶、反光衣", w: "私人的睡衣長褲配拖鞋", ri: "👮", wi: "🛌" },
-      { job: "主廚", q: "在火熱的高溫廚房內指揮出菜", r: "吸汗廚師服、防滑耐磨廚具鞋", w: "穿著厚重的冬季羽絨外套", ri: "👨‍🍳", wi: "🧥" },
-      { job: "飛行員", q: "進入波音客機駕駛艙準備起飛", r: "具機師制服、通訊耳機", w: "蒙面連帽衛衣、遮住眼睛", ri: "👩‍✈️", wi: "🥷" },
-      { job: "遺物整理師", q: "清理充滿異味的特殊孤獨死現場", r: "專業防護服、活性碳口罩、鞋套", w: "短袖上衣配短褲以維持清涼", ri: "🕯️", wi: "🩳" },
-      { job: "考古學家", q: "在沙漠地區挖掘古羅馬遺址", r: "透氣遮陽帽、排汗耐磨工作服", w: "穿著全套鑲鑽晚禮服", ri: "🤠", wi: "💃" },
-      { job: "金匠/銀匠", q: "使用高溫火炬燒熔貴金屬", r: "護目鏡、防燒傷圍裙", w: "穿著絲綢圍巾、袖口寬鬆", ri: "💍", wi: "🧣" },
-      { job: "林務員", q: "在深山中巡邏預防森林大火", r: "耐磨登山靴、無線電、巡山包", w: "拎著超市塑膠袋、穿平底涼鞋", ri: "🌲", wi: "👡" },
-      { job: "鐘錶匠", q: "維修極其微小的機械錶機芯", r: "高倍率放大單鏡、防震鑷子", w: "戴著拳擊手套嘗試拿螺絲", ri: "⌚", wi: "🥊" },
-      { job: "品酒師", q: "在品酒會上鑑定名貴紅酒", r: "正式深色西服、不噴濃香水", w: "噴了超濃香水、穿著運動衣", ri: "🍷", wi: "🧪" },
-      { job: "瑜珈老師", q: "帶領學員進行伸展與平衡練習", r: "高彈性透氣瑜珈服、光腳", w: "穿著僵硬的牛仔褲、皮鞋", ri: "🧘", wi: "👞" },
-      { job: "麵包師", q: "揉捏大量麵團準備放入烤箱", r: "白色工作服、防塵髮帽", w: "穿著長毛毛衣、沒戴髮帽", ri: "🍞", wi: "🧶" },
-      { job: "刺青師", q: "在客人皮膚上進行精細繪圖刺青", r: "拋棄式手套、拋棄式口罩", w: "一邊吃餅乾一邊拿著針頭", ri: "🎨", wi: "🍪" },
-      { job: "理髮師", q: "使用鋒利剪刀為客人造型時", r: "防潑水剪髮斗篷(客人)、理髮袍", w: "戴著厚手套握剪刀", ri: "✂️", wi: "🧤" },
-      { job: "保鑣", q: "在公眾場合護送重要官員", r: "筆挺黑色西裝、無線電耳機", w: "穿著顯眼的繽紛花襯衫", ri: "🕶️", wi: "🌺" },
-      { job: "體育老師", q: "在烈日下帶領學生進行足球課", r: "吸濕排汗運動服、運動鞋、哨子", w: "全套黑色皮衣皮褲配馬靴", ri: "⚽", wi: "👢" },
-      { job: "攝影師", q: "在野生動物區長時間等待拍攝", r: "迷彩或低調大地色服、相機背帶", w: "穿著會發出螢光的閃亮舞裝", ri: "📷", wi: "✨" },
-      { job: "配音員", q: "在極其安靜的錄音室錄製廣播劇", r: "柔軟不會發出摩擦聲音的衣服", w: "穿著走路會嘎吱響的皮衣、鏈條", ri: "🎙️", wi: "⛓️" },
-      { job: "測量師", q: "在公路中央測量地形起伏", r: "亮橘色反光背心、三角警示標誌", w: "身穿迷彩服隱藏在草叢中", ri: "📐", wi: "🌿" },
-      { job: "藥劑師", q: "在藥局櫃檯覆核醫師處方藥物時", r: "潔淨白袍、頭髮整齊紮起", w: "滿手戒指飾品、邊看漫畫邊執藥", ri: "💊", wi: "📚" },
-      { job: "起重機司機", q: "在高空駕駛艙操作巨型吊臂", r: "防滑鞋底、高度集中的穿著", w: "戴著 VR 眼鏡閉目養神", ri: "🏗️", wi: "🥽" },
-      { job: "美容師", q: "為客人進行臉部精油按摩時", r: "乾淨工作服、剪短指甲、戴口罩", w: "留著極長的水鑽指甲、戴戒指", ri: "💆", wi: "💅" },
-      { job: "垃圾車司機", q: "在黎明時分清運城市街道廢棄物", r: "反光安全衣、厚實工作膠手套", w: "穿著潔白的絲質白襯衫、露腳趾", ri: "🚛", wi: "🦶" },
-      { job: "品水師", q: "區分不同礦泉水的口感", r: "不塗口紅、不吃辛辣食物、淡妝", w: "吃完麻辣火鍋後立即開始品水", ri: "💧", wi: "🌶️" },
-      { job: "私人教練", q: "指導學員使用重型健身器材", r: "緊身排汗運動裝、多功能訓練鞋", w: "穿著超長款羽絨大衣、戴圍巾", ri: "💪", wi: "🧣" },
-      { job: "保育員", q: "進入熊貓園區清理糞便與餵食", r: "防菌工作服、專用鞋套、口罩", w: "穿著大紅色的斗牛士斗篷", ri: "🐼", wi: "🚩" },
-      { job: "郵差", q: "在大雨中騎車投遞重要信件", r: "防水防風制服、防水郵袋", w: "穿著普通的長尾拖地裙", ri: "📮", wi: "👗" },
-      { job: "麵道師傅", q: "在高溫蒸氣的廚房甩拉麵條", r: "排汗頭巾、短袖工作衫", w: "穿著連帽衛衣、帽子戴在頭上", ri: "🍜", wi: "🧥" },
-      { job: "鑑定師", q: "使用放大鏡觀察寶石真偽時", r: "專業放大鏡、防滑墊、不戴手套", w: "戴著厚毛線手套拿寶石", ri: "💎", wi: "🧤" },
-      { job: "花藝師", q: "在工作室修剪花材並插花", r: "防水工作裙、利剪", w: "全身噴灑強勁農藥後立即修剪", ri: "💐", wi: "🧪" },
-      { job: "古蹟修復師", q: "修補數百年前的壁畫", r: "細毛刷、防塵口罩、專用頭燈", w: "拿著巨型拖把和水桶清洗", ri: "🏺", wi: "🧹" },
-      { job: "木工", q: "使用高速刨木機處理木材表面", r: "防護眼鏡、防塵口罩、束緊袖口", w: "袖口寬大且垂下多條細繩", ri: "🪚", wi: "🧵" },
-      { job: "救護車司機", q: "急速穿梭護送傷病患", r: "緊急救護員制服、全神貫注", w: "戴著隔音耳機聽重金屬搖滾", ri: "🚑", wi: "🎧" },
-      { job: "香水調配師", q: "在實驗室調配新型香氛比例", r: "白色實驗袍、環境氣味中性", w: "在充滿油煙味的熱炒店調香", ri: "🧪", wi: "🍳" },
-      { job: "交通警察", q: "在暴雨中指揮混亂的路口交通", r: "螢光雨衣、LED 發光指揮棒", w: "拿著透明小雨傘慢慢走", ri: "🚦", wi: "☂️" },
-      { job: "電梯維修員", q: "進入漆黑電梯井檢查", r: "安全帽配頭燈、防墜背心", w: "拿著蠟燭當作唯一照明", ri: "🔦", wi: "🕯️" },
-      { job: "漫畫家", q: "在數位繪圖板上精細勾勒時", r: "繪圖專用防摩擦兩指手套", w: "穿著滿是亮粉的閃亮手套", ri: "✍️", wi: "✨" },
-      { job: "農夫", q: "在田間採收或工作時", r: "寬邊斗笠、長統雨鞋、袖套", w: "穿著純白高跟鞋在泥地走", ri: "👨‍🌾", wi: "👠" },
-      { job: "修鎖匠", q: "破解老舊保險箱", r: "聽診器、精細撥桿、高集中力", w: "拿著大鐵鎚用力敲門鎖", ri: "🔑", wi: "🔨" },
-      { job: "大提琴家", q: "在音樂會上獨奏名曲", r: "正式禮服、坐姿端正", w: "穿著連身盔甲、無法彎曲身體", ri: "🎻", wi: "🛡️" },
-      { job: "氣象預報員", q: "在電視綠幕前播報訊息", r: "整潔專業套裝、指尖指示圖表", w: "穿著綠色的連體隱形服", ri: "☁️", wi: "🟢" },
-      { job: "獸醫護理師", q: "安撫剛手術甦醒的小動物", r: "柔軟制服、安穩環境", w: "戴著骷髏面具嚇唬動物", ri: "🐱", wi: "💀" }
-    ];
-  }, []);
+        const App = () => {
+            const [gameState, setGameState] = useState('start');
+            const [score, setScore] = useState(0);
+            const [totalAttempted, setTotalAttempted] = useState(0);
+            const [currentScenario, setCurrentScenario] = useState(null);
+            const [feedback, setFeedback] = useState(null);
+            const [usedIndexes, setUsedIndexes] = useState(new Set());
 
-  const startGame = () => {
-    setGameState('play');
-    setScore(0);
-    setTotalAttempted(0);
-    setUsedIndexes(new Set());
-    nextQuestion(new Set(), 0);
-  };
+            const scenarioPool = useMemo(() => {
+                return [
+                    { job: "外科醫生", q: "準備進入手術室開刀前", r: "無菌刷手服、手術帽、外科口罩", w: "休閒運動服、名牌金屬手錶", ri: "🧤", wi: "⌚" },
+                    { job: "消防員", q: "進入濃煙火場搜救受困者時", r: "耐火隔熱服、空氣呼吸器面罩", w: "一般的夏季運動排汗衫", ri: "👨‍🚒", wi: "👕" },
+                    { job: "牙醫", q: "為患者檢查蛀牙與洗牙時", r: "護目面罩、醫用手套、防噴濺圍兜", w: "穿著寬鬆的絲質長袍", ri: "🦷", wi: "👘" },
+                    { job: "法醫", q: "在命案現場採集微量跡證", r: "全套連身防護服、防塵鞋套", w: "穿著亮色系派對洋裝", ri: "🧪", wi: "👗" },
+                    { job: "養蜂人", q: "在蜂巢附近採收蜂蜜", r: "連身防蜂服、細密防護面網", w: "清涼的短袖短褲與涼鞋", ri: "🐝", wi: "🩳" },
+                    { job: "極地科學家", q: "在南極冰原戶外收集樣本", r: "加厚防風羽絨服、極地護目鏡", w: "普通的連帽衛衣與棉褲", ri: "❄️", wi: "🧥" },
+                    { job: "太空人", q: "準備踏出艙門進行太空漫步", r: "加壓太空服、抗輻射面罩", w: "輕便的潛水防磨衣", ri: "👨‍🚀", wi: "🤿" },
+                    { job: "獸醫", q: "為具攻擊性的流浪犬檢查", r: "防抓咬厚手套、工作長袍", w: "掛著長領帶的西裝", ri: "🐶", wi: "👔" },
+                    { job: "焊接工人", q: "進行鋼構大樓的電焊作業", r: "專業自動遮光面罩、皮製長手套", w: "戴著一般的時尚太陽眼鏡", ri: "👨‍🏭", wi: "🕶️" },
+                    { job: "潛水員", q: "在水下進行工程維修作業", r: "重型潛水衣、配重帶、氣瓶", w: "普通泳衣配救生圈", ri: "🤿", wi: "🛟" },
+                    { job: "修路工", q: "在深夜繁忙路段施工鋪柏油", r: "高反光安全背心、安全帽", w: "穿著全身全黑的衣服", ri: "🚧", wi: "🌑" },
+                    { job: "電力維修員", q: "爬上電線桿修理高壓電箱", r: "絕緣手套、絕緣靴、防墜安全帶", w: "普通帆布鞋、棉質手套", ri: "⚡", wi: "👟" },
+                    { job: "建築工人", q: "在工地吊掛區指揮重型機械", r: "工程用安全帽、防砸安全靴", w: "穿著夾腳拖、沒戴頭盔", ri: "🏗️", wi: "🩴" },
+                    { job: "清潔人員", q: "在商場廁所使用強效清潔劑時", r: "橡膠長手套、防滑防水雨鞋", w: "穿著高跟皮鞋、沒戴手套", ri: "🧹", wi: "👠" },
+                    { job: "修船工", q: "在船底進行噴漆除鏽作業", r: "防毒面具、全封閉防護連身服", w: "穿著正式西裝短褲", ri: "🚢", wi: "🩳" },
+                    { job: "伐木工", q: "使用電鋸砍伐高大林木", r: "防割護腿褲、隔音耳罩", w: "穿著緊身牛仔褲、戴藍牙耳機", ri: "🪵", wi: "🎧" },
+                    { job: "電競選手", q: "參加世界大賽總決賽時", r: "吸濕排汗戰隊服、電競耳麥", w: "厚重的羊毛大衣、大手套", ri: "🎮", wi: "🧤" },
+                    { job: "芭蕾舞者", q: "在國家劇院正式演出天鵝湖", r: "硬底腳尖鞋、專業表演澎裙", w: "穿著寬鬆長版牛仔裙", ri: "🩰", wi: "👗" },
+                    { job: "交響樂指揮", q: "帶領樂團進行正式跨年音樂會", r: "黑色正式燕尾服、白襯衫", w: "穿著色彩繽紛的連帽衫", ri: "🎻", wi: "🧥" },
+                    { job: "魔術師", q: "表演大型人體消失魔術", r: "暗藏機關的特製西裝外套", w: "全身緊繃的潛水衣", ri: "🪄", wi: "🩱" },
+                    { job: "賽車手", q: "坐進賽車駕駛艙準備出賽", r: "一體成型防火賽車服、全罩盔", w: "穿著襯衫配針織背心", ri: "🏎️", wi: "👕" },
+                    { job: "雜耍藝人", q: "在街頭表演噴火特技時", r: "耐高溫防火布料服飾", w: "噴了大量易燃髮膠的人造纖維衣", ri: "🔥", wi: "🧴" },
+                    { job: "救生員", q: "在海邊監視塔值勤巡邏", r: "鮮豔高辨識度泳裝、哨子", w: "深色的厚重防寒長袍", ri: "🛟", wi: "🧥" },
+                    { job: "職業棋士", q: "進行世界盃圍棋頭銜賽決賽", r: "整潔正式的商務服裝或傳統服", w: "戴著發光閃亮的派對眼鏡", ri: "♟️", wi: "👓" },
+                    { job: "壽司師傅", q: "在板前為客人捏製生魚片握壽司", r: "白色廚師服、頭髮用頭巾紮好", w: "戴著毛帽、袖口寬大的毛衣", ri: "🍣", wi: "🧶" },
+                    { job: "法官", q: "在法庭上主持刑事案件審理", r: "正式法官袍、端莊內搭服飾", w: "穿著亮片表演服、拿著擴音器", ri: "⚖️", wi: "📣" },
+                    { job: "空服員", q: "在客艙進行安全示範與服務", r: "筆挺的航空公司制服、包鞋", w: "居家風格的夾腳拖鞋", ri: "✈️", wi: "🩴" },
+                    { job: "酒店管家", q: "迎接五星級飯店的貴賓時", r: "燙平的白襯衫、深色西裝、皮鞋", w: "寬鬆的籃球短褲、連帽背心", ri: "🛎️", wi: "🏀" },
+                    { job: "調酒師", q: "在吧檯內調製複雜調酒", r: "整潔襯衫配上工作圍裙", w: "袖口沾滿污漬的連帽衛衣", ri: "🍸", wi: "🧥" },
+                    { job: "警察", q: "在街頭執行巡邏與攔檢任務", r: "警用制服、配備腰帶、反光衣", w: "私人的睡衣長褲配拖鞋", ri: "👮", wi: "🛌" },
+                    { job: "主廚", q: "在火熱的高溫廚房內指揮出菜", r: "吸汗廚師服、防滑耐磨廚具鞋", w: "穿著厚重的冬季羽絨外套", ri: "👨‍🍳", wi: "🧥" },
+                    { job: "飛行員", q: "進入波音客機駕駛艙準備起飛", r: "具機師制服、通訊耳機", w: "蒙面連帽衛衣、遮住眼睛", ri: "👩‍✈️", wi: "🥷" },
+                    { job: "遺物整理師", q: "清理充滿異味的特殊孤獨死現場", r: "專業防護服、活性碳口罩、鞋套", w: "短袖上衣配短褲以維持清涼", ri: "🕯️", wi: "🩳" },
+                    { job: "考古學家", q: "在沙漠地區挖掘古羅馬遺址", r: "透氣遮陽帽、排汗耐磨工作服", w: "穿著全套鑲鑽晚禮服", ri: "🤠", wi: "💃" },
+                    { job: "金匠/銀匠", q: "使用高溫火炬燒熔貴金屬", r: "護目鏡、防燒傷圍裙", w: "穿著絲綢圍巾、袖口寬鬆", ri: "💍", wi: "🧣" },
+                    { job: "林務員", q: "在深山中巡邏預防森林大火", r: "耐磨登山靴、無線電、巡山包", w: "拎著超市塑膠袋、穿平底涼鞋", ri: "🌲", wi: "👡" },
+                    { job: "鐘錶匠", q: "維修極其微小的機械錶機芯", r: "高倍率放大單鏡、防震鑷子", w: "戴著拳擊手套嘗試拿螺絲", ri: "⌚", wi: "🥊" },
+                    { job: "品酒師", q: "在品酒會上鑑定名貴紅酒", r: "正式深色西服、不噴濃香水", w: "噴了超濃香水、穿著運動衣", ri: "🍷", wi: "🧪" },
+                    { job: "瑜珈老師", q: "帶領學員進行伸展與平衡練習", r: "高彈性透氣瑜珈服、光腳", w: "穿著僵硬的牛仔褲、皮鞋", ri: "🧘", wi: "👞" },
+                    { job: "麵包師", q: "揉捏大量麵團準備放入烤箱", r: "白色工作服、防塵髮帽", w: "穿著長毛毛衣、沒戴髮帽", ri: "🍞", wi: "🧶" },
+                    { job: "刺青師", q: "在客人皮膚上進行精細繪圖刺青", r: "拋棄式手套、拋棄式口罩", w: "一邊吃餅乾一邊拿著針頭", ri: "🎨", wi: "🍪" },
+                    { job: "理髮師", q: "使用鋒利剪刀為客人造型時", r: "防潑水剪髮斗篷(客人)、理髮袍", w: "戴著厚手套握剪刀", ri: "✂️", wi: "🧤" },
+                    { job: "保鑣", q: "在公眾場合護送重要官員", r: "筆挺黑色西裝、無線電耳機", w: "穿著顯眼的繽紛花襯衫", ri: "🕶️", wi: "🌺" },
+                    { job: "體育老師", q: "在烈日下帶領學生進行足球課", r: "吸濕排汗運動服、運動鞋、哨子", w: "全套黑色皮衣皮褲配馬靴", ri: "⚽", wi: "👢" },
+                    { job: "攝影師", q: "在野生動物區長時間等待拍攝", r: "迷彩或低調大地色服、相機背帶", w: "穿著會發出螢光的閃亮舞裝", ri: "📷", wi: "✨" },
+                    { job: "配音員", q: "在極其安靜的錄音室錄製廣播劇", r: "柔軟不會發出摩擦聲音的衣服", w: "穿著走路會嘎吱響的皮衣、鏈條", ri: "🎙️", wi: "⛓️" },
+                    { job: "測量師", q: "在公路中央測量地形起伏", r: "亮橘色反光背心、三角警示標誌", w: "身穿迷彩服隱藏在草叢中", ri: "📐", wi: "🌿" },
+                    { job: "藥劑師", q: "在藥局櫃檯覆核醫師處方藥物時", r: "潔淨白袍、頭髮整齊紮起", w: "滿手戒指飾品、邊看漫畫邊執藥", ri: "💊", wi: "📚" },
+                    { job: "起重機司機", q: "在高空駕駛艙操作巨型吊臂", r: "防滑鞋底、高度集中的穿著", w: "戴著 VR 眼鏡閉目養神", ri: "🏗️", wi: "🥽" },
+                    { job: "美容師", q: "為客人進行臉部精油按摩時", r: "乾淨工作服、剪短指甲、戴口罩", w: "留著極長的水鑽指甲、戴戒指", ri: "💆", wi: "💅" },
+                    { job: "垃圾車司機", q: "在黎明時分清運城市街道廢棄物", r: "反光安全衣、厚實工作膠手套", w: "穿著潔白的絲質白襯衫、露腳趾", ri: "🚛", wi: "🦶" },
+                    { job: "品水師", q: "區分不同礦泉水的口感", r: "不塗口紅、不吃辛辣食物、淡妝", w: "吃完麻辣火鍋後立即開始品水", ri: "💧", wi: "🌶️" },
+                    { job: "私人教練", q: "指導學員使用重型健身器材", r: "緊身排汗運動裝、多功能訓練鞋", w: "穿著超長款羽絨大衣、戴圍巾", ri: "💪", wi: "🧣" },
+                    { job: "保育員", q: "進入熊貓園區清理糞便與餵食", r: "防菌工作服、專用鞋套、口罩", w: "穿著大紅色的斗牛士斗篷", ri: "🐼", wi: "🚩" },
+                    { job: "郵差", q: "在大雨中騎車投遞重要信件", r: "防水防風制服、防水郵袋", w: "穿著普通的長尾拖地裙", ri: "📮", wi: "👗" },
+                    { job: "麵道師傅", q: "在高溫蒸氣的廚房甩拉麵條", r: "排汗頭巾、短袖工作衫", w: "穿著連帽衛衣、帽子戴在頭上", ri: "🍜", wi: "🧥" },
+                    { job: "鑑定師", q: "使用放大鏡觀察寶石真偽時", r: "專業放大鏡、防滑墊、不戴手套", w: "戴著厚毛線手套拿寶石", ri: "💎", wi: "🧤" },
+                    { job: "花藝師", q: "在工作室修剪花材並插花", r: "防水工作裙、利剪", w: "全身噴灑強勁農藥後立即修剪", ri: "💐", wi: "🧪" },
+                    { job: "古蹟修復師", q: "修補數百年前的壁畫", r: "細毛刷、防塵口罩、專用頭燈", w: "拿著巨型拖把和水桶清洗", ri: "🏺", wi: "🧹" },
+                    { job: "木工", q: "使用高速刨木機處理木材表面", r: "防護眼鏡、防塵口罩、束緊袖口", w: "袖口寬大且垂下多條細繩", ri: "🪚", wi: "🧵" },
+                    { job: "救護車司機", q: "急速穿梭護送傷病患", r: "緊急救護員制服、全神貫注", w: "戴著隔音耳機聽重金屬搖滾", ri: "🚑", wi: "🎧" },
+                    { job: "香水調配師", q: "在實驗室調配新型香氛比例", r: "白色實驗袍、環境氣味中性", w: "在充滿油煙味的熱炒店調香", ri: "🧪", wi: "🍳" },
+                    { job: "交通警察", q: "在暴雨中指揮混亂的路口交通", r: "螢光雨衣、LED 發光指揮棒", w: "拿著透明小雨傘慢慢走", ri: "🚦", wi: "☂️" },
+                    { job: "電梯維修員", q: "進入漆黑電梯井檢查", r: "安全帽配頭燈、防墜背心", w: "拿著蠟燭當作唯一照明", ri: "🔦", wi: "🕯️" },
+                    { job: "漫畫家", q: "在數位繪圖板上精細勾勒時", r: "繪圖專用防摩擦兩指手套", w: "穿著滿是亮粉的閃亮手套", ri: "✍️", wi: "✨" },
+                    { job: "農夫", q: "在田間採收或工作時", r: "寬邊斗笠、長統雨鞋、袖套", w: "穿著純白高跟鞋在泥地走", ri: "👨‍🌾", wi: "👠" },
+                    { job: "修鎖匠", q: "破解老舊保險箱", r: "聽診器、精細撥桿、高集中力", w: "拿著大鐵鎚用力敲門鎖", ri: "🔑", wi: "🔨" },
+                    { job: "大提琴家", q: "在音樂會上獨奏名曲", r: "正式禮服、坐姿端正", w: "穿著連身盔甲、無法彎曲身體", ri: "🎻", wi: "🛡️" },
+                    { job: "氣象預報員", q: "在電視綠幕前播報訊息", r: "整潔專業套裝、指尖指示圖表", w: "穿著綠色的連體隱形服", ri: "☁️", wi: "🟢" },
+                    { job: "獸醫護理師", q: "安撫剛手術甦醒的小動物", r: "柔軟制服、安穩環境", w: "戴著骷髏面具嚇唬動物", ri: "🐱", wi: "💀" }
+                ];
+            }, []);
 
-  const nextQuestion = (updatedUsed, currentScore) => {
-    if (currentScore >= 10) {
-      setGameState('end');
-      return;
-    }
+            const startGame = () => {
+                setGameState('play');
+                setScore(0);
+                setTotalAttempted(0);
+                setUsedIndexes(new Set());
+                nextQuestion(new Set(), 0);
+            };
 
-    // 如果 70 題都出完了還沒湊齊 10 分（雖然機率很低），重置題池
-    let availableIndexes = scenarioPool
-      .map((_, i) => i)
-      .filter(i => !updatedUsed.has(i));
-    
-    if (availableIndexes.length === 0) {
-      updatedUsed = new Set();
-      availableIndexes = scenarioPool.map((_, i) => i);
-    }
+            const nextQuestion = (updatedUsed, currentScore) => {
+                if (currentScore >= 10) {
+                    setGameState('end');
+                    return;
+                }
+                let availableIndexes = scenarioPool.map((_, i) => i).filter(i => !updatedUsed.has(i));
+                if (availableIndexes.length === 0) {
+                    updatedUsed = new Set();
+                    availableIndexes = scenarioPool.map((_, i) => i);
+                }
+                const nextIdx = availableIndexes[Math.floor(Math.random() * availableIndexes.length)];
+                const newSet = new Set(updatedUsed);
+                newSet.add(nextIdx);
+                setUsedIndexes(newSet);
+                const scenario = scenarioPool[nextIdx];
+                const options = [
+                    { text: scenario.r, emoji: scenario.ri, correct: true },
+                    { text: scenario.w, emoji: scenario.wi, correct: false }
+                ].sort(() => Math.random() - 0.5);
+                setCurrentScenario({ ...scenario, options });
+                setFeedback(null);
+            };
 
-    const nextIdx = availableIndexes[Math.floor(Math.random() * availableIndexes.length)];
-    const newSet = new Set(updatedUsed);
-    newSet.add(nextIdx);
-    setUsedIndexes(newSet);
-    
-    const scenario = scenarioPool[nextIdx];
-    const options = [
-      { text: scenario.r, emoji: scenario.ri, correct: true },
-      { text: scenario.w, emoji: scenario.wi, correct: false }
-    ].sort(() => Math.random() - 0.5);
+            const handleChoice = (option) => {
+                if (feedback) return;
+                setTotalAttempted(prev => prev + 1);
+                if (option.correct) {
+                    const newScore = score + 1;
+                    setScore(newScore);
+                    setFeedback({ type: 'success', text: '正確！這是非常專業的形象。' });
+                    setTimeout(() => nextQuestion(usedIndexes, newScore), 1200);
+                } else {
+                    setFeedback({ type: 'error', text: '不對喔！這會影響工作安全或專業。' });
+                    setTimeout(() => nextQuestion(usedIndexes, score), 2000);
+                }
+            };
 
-    setCurrentScenario({ ...scenario, options });
-    setFeedback(null);
-  };
+            return (
+                <div class="min-h-screen bg-slate-50 flex flex-col items-center p-4">
+                    <header class="w-full max-w-2xl mb-8 text-center pt-8">
+                        <h1 class="text-3xl font-bold text-indigo-900 mb-2">職業形象大師</h1>
+                        <p class="text-slate-500">累計答對 10 題即可通關</p>
+                        <div class="mt-4 bg-white p-4 rounded-2xl shadow-sm border border-slate-100 flex justify-between items-center">
+                            <span class="font-bold text-indigo-600">積分: {score} / 10</span>
+                            <div class="w-48 h-2 bg-slate-100 rounded-full overflow-hidden">
+                                <div class="h-full bg-indigo-500 transition-all" style={{width: `${(score/10)*100}%`}}></div>
+                            </div>
+                        </div>
+                    </header>
 
-  const handleChoice = (option) => {
-    if (feedback) return;
+                    <main class="w-full max-w-2xl flex-grow flex flex-col items-center">
+                        {gameState === 'start' && (
+                            <div class="bg-white p-8 rounded-[2rem] shadow-xl border border-slate-50 text-center w-full">
+                                <div class="text-6xl mb-6">💼</div>
+                                <h2 class="text-2xl font-bold text-slate-800 mb-4">專業，從穿對衣服開始！</h2>
+                                <p class="text-slate-600 mb-8 leading-relaxed">
+                                    在 70 個充滿挑戰的經典職業中，找出 10 個正確的形象規劃。<br/>答錯沒關係，下一題繼續挑戰！
+                                </p>
+                                <button onClick={startGame} class="w-full py-4 bg-indigo-600 text-white rounded-2xl font-bold text-lg hover:bg-indigo-700 transition-all">
+                                    開始職業生涯
+                                </button>
+                            </div>
+                        )}
 
-    setTotalAttempted(prev => prev + 1);
-    
-    if (option.correct) {
-      const newScore = score + 1;
-      setScore(newScore);
-      setFeedback({ type: 'success', text: '正確！這是非常專業的形象。' });
-      setTimeout(() => nextQuestion(usedIndexes, newScore), 1200);
-    } else {
-      setFeedback({ type: 'error', text: '不對喔！這會影響工作安全或專業。' });
-      // 答錯不歸零，只是換下一題
-      setTimeout(() => nextQuestion(usedIndexes, score), 2000);
-    }
-  };
+                        {gameState === 'play' && currentScenario && (
+                            <div class="w-full space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                                <div class="bg-indigo-900 text-white p-8 rounded-[2rem] shadow-lg relative overflow-hidden">
+                                    <div class="relative z-10">
+                                        <p class="text-indigo-200 text-sm font-bold tracking-widest uppercase mb-2">當前職位：{currentScenario.job}</p>
+                                        <h2 class="text-2xl font-medium leading-snug">{currentScenario.q}</h2>
+                                    </div>
+                                </div>
 
-  return (
-    <div className="min-h-screen bg-neutral-100 flex items-center justify-center p-4 font-sans text-slate-800">
-      <div className="max-w-xl w-full bg-white rounded-[2.5rem] shadow-2xl overflow-hidden border border-slate-200">
-        
-        {/* Header Section */}
-        <div className="bg-indigo-600 p-8 text-white relative">
-          <div className="flex justify-between items-center mb-5">
-            <div>
-              <h1 className="font-black text-2xl tracking-tight">職業形象大師</h1>
-              <p className="text-indigo-200 text-xs mt-1">累計答對 10 題即可通關</p>
-            </div>
-            <div className="flex flex-col items-end">
-              <div className="bg-white/20 backdrop-blur-md px-4 py-2 rounded-2xl border border-white/30 text-sm font-bold flex items-center gap-2">
-                <Trophy size={16} className="text-yellow-300" />
-                積分: {score} / 10
-              </div>
-            </div>
-          </div>
-          {/* Progress Bar */}
-          <div className="w-full bg-indigo-900/40 rounded-full h-3 overflow-hidden">
-            <div 
-              className="bg-gradient-to-r from-yellow-300 to-yellow-500 h-full rounded-full transition-all duration-700 shadow-[0_0_10px_rgba(234,179,8,0.5)]" 
-              style={{ width: `${(score / 10) * 100}%` }}
-            ></div>
-          </div>
-        </div>
+                                <div class="grid gap-4">
+                                    {currentScenario.options.map((opt, i) => (
+                                        <button 
+                                            key={i}
+                                            onClick={() => handleChoice(opt)}
+                                            class={`w-full p-6 border-2 rounded-3xl text-left transition-all flex items-center gap-5 ${feedback && opt.correct ? 'border-green-500 bg-green-50' : feedback && !opt.correct ? 'border-red-100 opacity-40' : 'border-white bg-white hover:border-indigo-500 hover:shadow-lg'}`}
+                                        >
+                                            <span class="text-4xl">{opt.emoji}</span>
+                                            <span class="text-lg text-slate-700 font-medium">{opt.text}</span>
+                                        </button>
+                                    ))}
+                                </div>
 
-        <div className="p-8 md:p-10">
-          {gameState === 'start' && (
-            <div className="text-center py-6">
-              <div className="w-28 h-28 bg-indigo-50 rounded-[2.5rem] flex items-center justify-center mx-auto mb-8 text-5xl shadow-inner animate-pulse">💼</div>
-              <h2 className="text-2xl font-black mb-4">專業，從穿對衣服開始！</h2>
-              <p className="text-slate-500 mb-10 leading-relaxed text-lg">
-                在 70 個充滿挑戰的經典職業中，<br/>
-                累計找出 10 個正確的形象規劃。<br/>
-                <span className="text-indigo-600 font-bold">答錯沒關係，下一題繼續挑戰！</span>
-              </p>
-              <button 
-                onClick={startGame}
-                className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-black py-5 rounded-2xl transition-all active:scale-95 shadow-xl shadow-indigo-100 text-lg flex items-center justify-center gap-2"
-              >
-                開始職業生涯 <ChevronRight size={20} />
-              </button>
-            </div>
-          )}
+                                {feedback && (
+                                    <div class={`p-4 rounded-2xl text-center font-bold ${feedback.type === 'success' ? 'text-green-600 bg-green-100' : 'text-red-600 bg-red-100'}`}>
+                                        {feedback.text}
+                                    </div>
+                                )}
+                            </div>
+                        )}
 
-          {gameState === 'play' && currentScenario && (
-            <div className="animate-in fade-in zoom-in-95 duration-500">
-              <div className="mb-8">
-                <div className="flex items-center gap-2 mb-4">
-                  <span className="bg-indigo-100 text-indigo-700 text-[10px] font-black px-3 py-1 rounded-lg uppercase tracking-widest border border-indigo-200">
-                    當前職位：{currentScenario.job}
-                  </span>
+                        {gameState === 'end' && (
+                            <div class="bg-white p-10 rounded-[2.5rem] shadow-2xl text-center w-full border border-indigo-50">
+                                <div class="text-7xl mb-6">✨</div>
+                                <h2 class="text-3xl font-bold text-slate-800 mb-4">挑戰達成！</h2>
+                                <p class="text-slate-600 mb-8 text-lg">
+                                    共挑戰了 {totalAttempted} 個場景，<br/>你已經具備識別專業形象的優異素養！
+                                </p>
+                                <button onClick={startGame} class="px-12 py-4 bg-indigo-600 text-white rounded-full font-bold text-lg hover:bg-indigo-700 transition-all">
+                                    再玩一次
+                                </button>
+                            </div>
+                        )}
+                    </main>
+
+                    <footer class="mt-12 text-slate-400 text-sm pb-8">
+                        70 種經典職業庫 · 形象判斷力訓練
+                    </footer>
                 </div>
-                <h2 className="text-2xl font-extrabold text-slate-800 leading-tight">
-                  {currentScenario.q}
-                </h2>
-              </div>
+            );
+        };
 
-              <div className="space-y-4">
-                {currentScenario.options.map((opt, i) => (
-                  <button
-                    key={i}
-                    disabled={!!feedback}
-                    onClick={() => handleChoice(opt)}
-                    className={`w-full group p-6 border-2 rounded-3xl text-left transition-all flex items-center gap-5
-                      ${feedback && opt.correct ? 'border-green-500 bg-green-50 scale-[1.02]' : 
-                        feedback && !opt.correct ? 'border-red-100 opacity-40' : 
-                        'border-slate-100 hover:border-indigo-500 hover:bg-indigo-50 hover:shadow-lg active:scale-98'}`}
-                  >
-                    <div className={`flex-shrink-0 w-16 h-16 rounded-2xl shadow-sm flex items-center justify-center text-4xl group-hover:rotate-6 transition-transform
-                      ${feedback && opt.correct ? 'bg-green-100' : 'bg-slate-50'}`}>
-                      {opt.emoji}
-                    </div>
-                    <div className="flex-grow">
-                      <p className={`font-bold text-lg leading-snug ${feedback && opt.correct ? 'text-green-700' : 'text-slate-700'}`}>
-                        {opt.text}
-                      </p>
-                    </div>
-                    {feedback && opt.correct && <CheckCircle className="text-green-500 shrink-0" size={24} />}
-                    {feedback && !opt.correct && <XCircle className="text-red-400 shrink-0" size={24} />}
-                  </button>
-                ))}
-              </div>
-
-              {feedback && (
-                <div className={`mt-8 p-5 rounded-2xl flex items-center justify-center gap-3 animate-in fade-in slide-in-from-top-2
-                  ${feedback.type === 'success' ? 'bg-green-100 text-green-700' : 'bg-red-50 text-red-700'}`}>
-                  <span className="font-black text-lg">{feedback.text}</span>
-                </div>
-              )}
-            </div>
-          )}
-
-          {gameState === 'end' && (
-            <div className="text-center py-8 animate-in zoom-in duration-500">
-              <div className="w-28 h-28 bg-yellow-400 rounded-full flex items-center justify-center mx-auto mb-8 text-6xl shadow-lg border-8 border-yellow-200">✨</div>
-              <h2 className="text-4xl font-black mb-2 text-indigo-900">挑戰達成！</h2>
-              <div className="inline-block bg-indigo-50 px-6 py-2 rounded-2xl border border-indigo-100 mb-8">
-                <p className="text-indigo-600 font-bold">
-                   共挑戰了 {totalAttempted} 個職業場景
-                </p>
-              </div>
-              <p className="text-slate-500 mb-10 text-lg leading-relaxed px-4">
-                你已經證明自己具備職業形象的基本素養，<br/>
-                能夠在 70 種多元職業中識別專業需求！
-              </p>
-              <button 
-                onClick={startGame}
-                className="flex items-center justify-center gap-3 w-full bg-slate-900 hover:bg-black text-white font-black py-5 rounded-2xl transition-all shadow-xl"
-              >
-                <RefreshCcw size={24} />
-                再玩一次
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* Footer Info */}
-        <div className="bg-slate-50 p-6 border-t border-slate-100 flex justify-center gap-10">
-           <div className="flex items-center gap-2 text-[10px] text-slate-400 font-black uppercase tracking-[0.2em]">
-              <Briefcase size={14} className="text-indigo-400" /> 70 種經典職業庫
-           </div>
-           <div className="flex items-center gap-2 text-[10px] text-slate-400 font-black uppercase tracking-[0.2em]">
-              <User size={14} className="text-indigo-400" /> 判斷力訓練
-           </div>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-export default App;
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>

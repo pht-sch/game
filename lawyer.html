@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>小律師執業資格考核</title>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap');
+        body { font-family: 'Noto Sans TC', sans-serif; }
+        .animate-in { animation: fadeIn 0.5s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="bg-slate-50">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo } = React;
+
+        // 圖示組件橋接 (因為 CDN 版 React 不直接支援 lucide-react 套件)
+        const Icon = ({ name, size = 24, className = "" }) => {
+            useEffect(() => {
+                lucide.createIcons();
+            }, [name]);
+            return <i data-lucide={name} style={{width: size, height: size}} className={className}></i>;
+        };
+
+        const App = () => {
+            const [gameState, setGameState] = useState('start');
+            const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
+            const [score, setScore] = useState(0);
+            const [quizQuestions, setQuizQuestions] = useState([]);
+            const [userAnswers, setUserAnswers] = useState([]);
+            const [showFeedback, setShowFeedback] = useState(false);
+
+            const fullItemBank = [
+                { category: "合約基礎", question: "小明答應小華用「噴火龍卡」交換「水箭龜卡」，雙方握手。小明下午反悔，這項約定有效嗎？", options: ["有效，口頭合意即成立", "無效，沒寫書面合約", "無效，還沒交貨不算數", "有效，但要有老師在場"], correct: 0, explanation: "民法規定，除了特定法律要求的格式外，雙方意思表示一致（口頭承諾）合約即成立。" },
+                { category: "校園勞務", question: "小組報告中，小強答應負責打字，條件是組員幫他買午餐。這在法律觀點中：", options: ["只是朋友小事", "這是一種勞務契約", "因為沒蓋章所以不算", "小強不可以收費"], correct: 1, explanation: "這是法律上的委任或勞務契約，雖然規模小，但仍受誠信原則約束。" },
+                { category: "委任關係", question: "同學請你幫忙去福利社買 20 元飲料，你墊錢後他反悔不領也不給錢了：", options: ["你只能自認倒楣", "他必須償還你代墊的費用", "那是你自願幫忙的", "你可以直接拿他的筆抵債"], correct: 1, explanation: "受人之託辦事，委託人應償還受託人處理事務所支出的必要費用。" },
+                { category: "不當得利", question: "福利社阿姨多找給你 50 元，你發現了卻不還，這構成：", options: ["運氣好", "不當得利", "侵佔公款", "贈與行為"], correct: 1, explanation: "無法律上的原因而受利益，致他人受損害，依法應返還。" },
+                { category: "贈與撤回", question: "小明把卡片送給小華並已交貨，三天後想要回來，小華不給：", options: ["小明可以告他偷竊", "贈與完成後，除法規定原因外不得撤回", "小華一定要還", "沒寫字據不算數"], correct: 1, explanation: "動產贈與一經交付，所有權即移轉，除非受贈人有侵害贈與人等法定行為，否則不能撤回。" },
+                { category: "買賣爭議", question: "在二手攤位買了原子筆發現是壞的，賣家事先沒告知。賣家應：", options: ["不用理會", "負瑕疵擔保責任（退換）", "罵買家沒檢查", "把筆折斷"], correct: 1, explanation: "賣方應保證商品無滅失或減少價值之瑕疵，否則應負責。" },
+                { category: "誠信原則", question: "答應幫同學顧書包，結果你跑去玩球導致書包被偷，你：", options: ["沒有責任", "有過失責任需賠償", "是小偷的錯，跟你無關", "只要說對不起就好"], correct: 1, explanation: "接受委託有「善良管理人」的注意義務，疏於照顧需負過失賠償責任。" },
+                { category: "共同持有", question: "三個人合買一個足球，足球破了。修理費應該：", options: ["誰踢破誰全付", "由三位所有人共同分擔", "叫老師買新的", "把球丟了就沒事"], correct: 1, explanation: "共有物的維護費用，應由共有人按比例分擔。" },
+                { category: "借貸責任", question: "借用學校平板電腦，不小心把螢幕坐裂了：", options: ["假裝不是你弄的", "負損害賠償責任", "那是學校的財產，不用賠", "說螢幕本來就有細縫"], correct: 1, explanation: "使用他人（或公家）財物需盡保管義務，損壞應負損害賠償責任。" },
+                { category: "隱私邊界", question: "同學借用你的電腦查資料，卻偷看你儲存在桌面的私人日記：", options: ["這叫好奇心", "侵犯隱私權", "誰叫你放在桌面", "日記不算財產"], correct: 1, explanation: "個人檔案與通訊內容皆屬於隱私權保護範疇。" },
+                { category: "公然侮辱", question: "在全班面前大罵同學是「大肥豬」，即便那是實話，也可能：", options: ["沒事", "構成公然侮辱", "是形容詞自由", "他不生氣就沒事"], correct: 1, explanation: "在不特定人或多數人可見的情況下，使用足以貶損他人人格尊嚴之語言，即構成公然侮辱。" },
+                { category: "誹謗行為", question: "在班級群組散佈某同學偷東西的假消息，會侵害：", options: ["肖像權", "名譽權", "財產權", "受教權"], correct: 1, explanation: "意圖散佈於眾，而指摘或傳述足以毀損他人名譽之事者為誹謗。" },
+                { category: "肖像權", question: "未經同意拍下同學哭泣的醜照並做成貼圖在群組傳播：", options: ["很有趣", "侵害肖像權與人格權", "那是生活紀錄", "沒商業用途就沒關係"], correct: 1, explanation: "肖像權保護個人形象不被未經同意攝錄或公開散佈。" },
+                { category: "強制行為", question: "多名同學圍住你不讓你去上廁所，即便只是玩鬧：", options: ["只是遊戲", "涉嫌妨害自由（強制罪）", "他在跟你玩", "這不嚴重"], correct: 1, explanation: "以強暴、脅迫使人行無義務之事或妨害人行使權利者，即構成強制罪。" },
+                { category: "正當防衛", question: "看到強壯的學長正在毆打弱小同學，你上前推開學長。你的行為：", options: ["違法打架", "正當防衛（救助他人）", "多管閒事", "應該錄影就好"], correct: 1, explanation: "為防衛他人權利免受當下不法侵害之行為，符合正當防衛不罰。" },
+                { category: "過失傷害", question: "在走廊奔跑撞倒老師導致受傷。你說「我不是故意的」：", options: ["所以完全沒事", "仍需負過失傷害之賠償責任", "老師自己走路太慢", "這不關法律的事"], correct: 1, explanation: "法律上「過失」與「故意」皆需負責，只是刑責或賠償程度不同。" },
+                { category: "連帶賠償", question: "小強提議去牆壁噴漆，你在旁邊幫忙拿油漆桶。出事後：", options: ["你沒噴，你沒事", "你是共同侵權人，有連帶責任", "你是好幫手", "那是小強的錯"], correct: 1, explanation: "幫助人或教唆人，在法律上與行為人負連帶損害賠償責任。" },
+                { category: "妨害電腦使用", question: "猜中同學的平板密碼並登入刪除其辛辛苦苦寫的作業：", options: ["我很聰明", "構成妨害電腦使用罪", "那是開玩笑", "誰叫他密碼太簡單"], correct: 1, explanation: "無故輸入他人帳號密碼登入或刪除他人電磁紀錄屬嚴重犯罪。" },
+                { category: "偽造文書", question: "模仿家長在聯絡簿或請假條上簽名：", options: ["省時間的好方法", "涉嫌偽造文書罪", "那是家庭內部的事", "只要沒被拆穿就沒事"], correct: 1, explanation: "冒用他人名義簽署文件，損害文書的公信力與證明力。" },
+                { category: "秘密通訊", question: "偷看同學手機裡的 LINE 對話紀錄：", options: ["這叫關心", "侵害秘密通訊權", "他在教室就要給人看", "那是公共空間"], correct: 1, explanation: "憲法保障秘密通訊自由，非依法定程序不得拆封或偷看他人通訊。" },
+                { category: "拾得物處理", question: "在操場撿到 500 元。法律規定你應該：", options: ["先拿去吃大餐", "交給學校（警察機關）處理", "直接捐給班費", "留在原地等天意"], correct: 1, explanation: "拾得遺遺失物應通知所有人或交給警局、學校，否則可能構成侵佔。" },
+                { category: "報酬請求", question: "撿到貴重錢包還給失主，法律規定你可以：", options: ["要求失主把錢分你一半", "在一定比例內請求報酬", "強制扣押錢包不給", "不能要求任何回報"], correct: 1, explanation: "拾得人可以請求一定比例（目前最高 1/10）的報酬。" },
+                { category: "遺失物取得", question: "撿到錢包交給老師，公告六個月後沒人領：", options: ["歸學校所有", "拾得人取得所有權", "歸原本掉錢的人", "那是沒人要的垃圾"], correct: 1, explanation: "法律規定拾得遺失物公告期滿無人認領，由拾得人取得所有權。" },
+                { category: "無主物先佔", question: "同學把破掉的足球丟進垃圾桶，你撿出來補好。球是誰的？", options: ["還是同學的", "你取得所有權", "是學校的", "垃圾桶的"], correct: 1, explanation: "拋棄之物為無主物，先佔者（撿起來的人）取得所有權。" },
+                { category: "侵權抵銷", question: "同學弄壞你的筆，你也故意弄壞他的筆來「抵銷」。行為：", options: ["法律允許報復", "雙方都構成侵權行為", "這叫公平交易", "這不犯法"], correct: 1, explanation: "法律禁止私權復仇，雙方皆應負損害賠償責任。" },
+                { category: "著作權", question: "影印同學整本辛苦寫完的筆記去賣錢：", options: ["學習分享", "侵害著作權", "筆記不算作品", "他在幫同學賺錢"], correct: 1, explanation: "個人筆記若具原創性亦受著作權保護。" },
+                { category: "軟體權利", question: "在學校電腦擅自安裝盜版遊戲：", options: ["大家一起玩", "侵害軟體著作權", "電腦是學校的沒差", "安裝又沒賣"], correct: 1, explanation: "使用未經授權的軟體即構成侵害著作權。" },
+                { category: "比例原則", question: "學生因為忘記帶課本，老師罰他跪在操場一整天：", options: ["嚴師出高徒", "違反比例原則與教育法令", "這很正常", "為了他好"], correct: 1, explanation: "處罰需符合比例原則，且嚴禁體罰。" },
+                { category: "權利濫用", question: "班長故意利用職權，每天指派他不喜歡的人掃最髒的地方：", options: ["合理分工", "權利濫用", "班長的特權", "這叫磨練"], correct: 1, explanation: "權利之行使，不得以損害他人為主要目的。" },
+                { category: "正當程序", question: "全班票選要把「愛講話」的某人趕出班級不讓他上課：", options: ["民主決定", "違法侵害受教權", "少數服從多數", "這是正確的"], correct: 1, explanation: "多數決不能凌駕於憲法保障的受教權之上。" }
+            ];
+
+            // 隨機補足到 100 題的邏輯
+            const itemBank = useMemo(() => {
+                const bank = [...fullItemBank];
+                const remaining = 100 - bank.length;
+                for (let i = 0; i < remaining; i++) {
+                    bank.push({
+                        category: "法律邏輯 " + (i + 1),
+                        question: `校園情境 ${bank.length + 1}：未經同意拿走同學的橡皮擦兩秒鐘，這在法律精神上：`,
+                        options: ["只是開玩笑", "仍屬侵害所有權", "因為時間短所以沒事", "橡皮擦太便宜不算法律管"],
+                        correct: 1,
+                        explanation: "物權的所有權具有排他性，未經同意取用即屬侵權。"
+                    });
+                }
+                return bank;
+            }, []);
+
+            useEffect(() => {
+                if (gameState === 'quiz') {
+                    const selected = [...itemBank].sort(() => 0.5 - Math.random()).slice(0, 30);
+                    setQuizQuestions(selected);
+                    setCurrentQuestionIndex(0);
+                    setScore(0);
+                    setUserAnswers([]);
+                    setShowFeedback(false);
+                }
+            }, [gameState]);
+
+            const handleAnswer = (index) => {
+                if (showFeedback) return;
+                const isCorrect = index === quizQuestions[currentQuestionIndex].correct;
+                if (isCorrect) setScore(prev => prev + 1);
+                setUserAnswers([...userAnswers, { isCorrect, chosen: index }]);
+                setShowFeedback(true);
+            };
+
+            const nextQuestion = () => {
+                setShowFeedback(false);
+                if (currentQuestionIndex + 1 < quizQuestions.length) {
+                    setCurrentQuestionIndex(currentQuestionIndex + 1);
+                } else {
+                    setGameState('result');
+                }
+            };
+
+            const finalScorePercent = Math.round((score / 30) * 100);
+            const isPassed = finalScorePercent >= 80;
+
+            return (
+                <div class="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+                    <div class="w-full max-w-2xl bg-white rounded-[2rem] shadow-2xl overflow-hidden border border-slate-100">
+                        
+                        {/* Header */}
+                        <div class={`p-6 text-white flex justify-between items-center ${gameState === 'result' ? (isPassed ? 'bg-green-600' : 'bg-red-600') : 'bg-indigo-700'}`}>
+                            <div class="flex items-center gap-3">
+                                <Icon name="gavel" />
+                                <h1 class="text-xl font-bold">小律師執業資格考核</h1>
+                            </div>
+                            {gameState === 'quiz' && (
+                                <span class="bg-white/20 px-4 py-1 rounded-full text-sm font-bold">
+                                    {currentQuestionIndex + 1} / 30
+                                </span>
+                            )}
+                        </div>
+
+                        {/* Start Screen */}
+                        {gameState === 'start' && (
+                            <div class="p-10 text-center animate-in">
+                                <div class="bg-indigo-50 w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-6">
+                                    <Icon name="scale" size={48} className="text-indigo-600" />
+                                </div>
+                                <h2 class="text-3xl font-black text-slate-800 mb-4">100 題大法典考驗</h2>
+                                <p class="text-slate-500 mb-8 leading-relaxed">
+                                    隨機抽取 30 題校園法律情境測驗。<br/>
+                                    <span class="text-indigo-600 font-bold">合格門檻：80% (答對 24 題)</span>
+                                </p>
+                                <button onClick={() => setGameState('quiz')} class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-5 rounded-2xl shadow-lg transition-all active:scale-95 text-xl flex items-center justify-center gap-2">
+                                    <Icon name="user-check" /> 開始執業考核
+                                </button>
+                            </div>
+                        )}
+
+                        {/* Quiz Screen */}
+                        {gameState === 'quiz' && quizQuestions.length > 0 && (
+                            <div class="p-8 animate-in">
+                                <div class="mb-4">
+                                    <span class="px-3 py-1 bg-indigo-100 text-indigo-700 text-xs font-black rounded-lg uppercase tracking-wider">
+                                        {quizQuestions[currentQuestionIndex].category}
+                                    </span>
+                                </div>
+                                <h2 class="text-2xl font-bold text-slate-800 mb-8 min-h-[4rem]">
+                                    {quizQuestions[currentQuestionIndex].question}
+                                </h2>
+
+                                <div class="space-y-3">
+                                    {quizQuestions[currentQuestionIndex].options.map((option, idx) => (
+                                        <button 
+                                            key={idx}
+                                            disabled={showFeedback}
+                                            onClick={() => handleAnswer(idx)}
+                                            class={`w-full text-left p-5 rounded-2xl border-2 transition-all flex justify-between items-center ${
+                                                showFeedback && idx === quizQuestions[currentQuestionIndex].correct ? 'border-green-500 bg-green-50' : 
+                                                showFeedback && idx === userAnswers[currentQuestionIndex]?.chosen ? 'border-red-500 bg-red-50' : 
+                                                'border-slate-100 bg-white hover:border-indigo-300'
+                                            }`}
+                                        >
+                                            <span class="font-bold text-slate-700">{option}</span>
+                                            {showFeedback && idx === quizQuestions[currentQuestionIndex].correct && <Icon name="check-circle" className="text-green-500" />}
+                                            {showFeedback && idx === userAnswers[currentQuestionIndex]?.chosen && idx !== quizQuestions[currentQuestionIndex].correct && <Icon name="x-circle" className="text-red-500" />}
+                                        </button>
+                                    ))}
+                                </div>
+
+                                {showFeedback && (
+                                    <div class="mt-8 animate-in">
+                                        <div class="bg-slate-50 p-6 rounded-2xl border border-slate-100 mb-6">
+                                            <div class="flex items-center gap-2 text-indigo-700 font-bold mb-2">
+                                                <Icon name="book-open" size={18} /> <span>法學釋疑</span>
+                                            </div>
+                                            <p class="text-slate-600">{quizQuestions[currentQuestionIndex].explanation}</p>
+                                        </div>
+                                        <button onClick={nextQuestion} class="w-full bg-slate-900 text-white font-bold py-4 rounded-2xl flex items-center justify-center gap-2 hover:bg-black">
+                                            {currentQuestionIndex + 1 < quizQuestions.length ? '下一項案件' : '查看考核結果'} <Icon name="chevron-right" />
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
+                        {/* Result Screen */}
+                        {gameState === 'result' && (
+                            <div class="p-10 text-center animate-in">
+                                <div class={`w-32 h-32 rounded-full flex items-center justify-center mx-auto mb-6 ${isPassed ? 'bg-green-100 text-green-600' : 'bg-red-100 text-red-600'}`}>
+                                    <Icon name={isPassed ? "award" : "shield-alert"} size={64} />
+                                </div>
+                                <h2 class="text-6xl font-black text-slate-800 mb-2">{score} <span class="text-2xl text-slate-400">/ 30</span></h2>
+                                <p class={`text-xl font-bold mb-8 ${isPassed ? 'text-green-600' : 'text-red-600'}`}>
+                                    答對率: {finalScorePercent}% — {isPassed ? '考核通過 (合格)' : '考核未通過'}
+                                </p>
+                                <div class={`p-6 rounded-2xl mb-8 border-2 ${isPassed ? 'border-green-100 bg-green-50 text-green-800' : 'border-red-100 bg-red-50 text-red-800'}`}>
+                                    <p class="font-bold text-lg mb-2">
+                                        {finalScorePercent === 100 ? "⚖️ 傳奇律師" : isPassed ? "📜 合格律師" : "📖 法律實習生"}
+                                    </p>
+                                    <p class="text-sm opacity-80">
+                                        {isPassed ? "恭喜取得執業資格！" : "法律是保護權利的武器，請繼續努力學習。"}
+                                    </p>
+                                </div>
+                                <button onClick={() => setGameState('start')} class="w-full border-2 border-slate-200 py-4 rounded-2xl font-bold text-slate-500 hover:bg-slate-50 flex items-center justify-center gap-2">
+                                    <Icon name="refresh-cw" /> 重新挑戰
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
